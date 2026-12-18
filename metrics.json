@@ -1,0 +1,31 @@
+{
+  "Training prevalence": {
+    "ROC AUC": 0.5,
+    "Average precision": 0.10673,
+    "Brier score": 0.09538
+  },
+  "Logistic regression": {
+    "ROC AUC": 0.63036,
+    "Average precision": 0.18193,
+    "Brier score": 0.09287
+  },
+  "SHAP": {
+    "time_in_hospital": 0.00412,
+    "num_lab_procedures": 0.00141,
+    "num_procedures": 0.03579,
+    "num_medications": 0.07374,
+    "number_outpatient": 0.01559,
+    "number_emergency": 0.00075,
+    "number_inpatient": 0.12706,
+    "number_diagnoses": 0.0733,
+    "prior_visits": 0.05486,
+    "prior_inpatient_share": 0.08308,
+    "medications_per_day": 0.05843,
+    "repeat_admission": 0.0426
+  },
+  "Gradient boosting": {
+    "ROC AUC": 0.63114,
+    "Average precision": 0.17915,
+    "Brier score": 0.09293
+  }
+}
