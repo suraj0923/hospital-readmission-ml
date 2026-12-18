@@ -1,4 +1,5 @@
 # Predicting early readmission after a diabetes encounter
+[Feature study and model selection decision](STUDY.md) · [Fold results](study.json)
 
 [Interactive results](https://suraj0923.github.io/hospital-readmission-ml/) · [Dashboard source](docs/index.html)
 

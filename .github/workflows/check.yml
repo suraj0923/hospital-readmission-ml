@@ -29,3 +29,12 @@ jobs:
           trap 'kill "$pid"' EXIT
           curl -fsS --retry 5 --retry-connrefused --data @example.json http://127.0.0.1:8091/score -o response.json
           python -c 'import json; assert 0 < json.load(open("response.json"))["demo_score"] < 1'
+  optional-apps:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install 'streamlit>=1.42,<2' 'mlflow>=3,<4'
+      - run: CHECK_APPS=1 python -m unittest test_optional -v
