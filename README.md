@@ -50,4 +50,23 @@ Derived features capture total prior visits, inpatient share, medications per da
 
 ## Verification and container
 
-Run `python3 -m unittest` in the project environment. Build the aggregate dashboard with `docker build -t portfolio-demo .` and start it with `docker run --rm -p 127.0.0.1:8080:8080 portfolio-demo`. Open http://localhost:8080. The image serves only the saved dashboard. Rerunning the analysis does not update the static snapshot.
+Run `python3 -m unittest` in the project environment. Build the aggregate dashboard with `docker build -t portfolio-demo .` and start it with `docker run --rm -p 127.0.0.1:8080:8080 portfolio-demo`. Open http://localhost:8080. The image serves a browser application and aggregate snapshots. Regenerating analysis files does not automatically refresh the embedded data.
+
+## What happens with capacity to review roughly 10% of encounters?
+
+Run `python evaluate.py` after downloading the data. Five patient-grouped folds compare four regularization strengths using mean average precision. C = 0.1 won. The 90th percentile of out-of-fold training scores sets a 0.179 threshold before testing. The original holdout has been examined before, so these results remain exploratory.
+
+Of 20,153 test encounters, 1,921 were flagged. They included 431 of 2,151 early returns (22.4% precision and 20.0% recall). This misses 1,720 returns. The model alone would be a poor screening rule. ROC AUC was 0.6304 with a 95% patient-cluster bootstrap interval of 0.616–0.644 across 300 resamples, conditional on the fitted model.
+
+[evaluation.json](evaluation.json) includes calibration deciles, a sampled precision-recall curve, age groups with 300+ encounters, and fold-level attribution variability. Small subgroup estimates are uncertain. To record each candidate locally, install mlflow separately and run `python track.py`.
+
+## Local scoring demo and batch monitoring
+
+Run `python serve.py`, then in another shell:
+
+    curl -H 'Content-Type: application/json' --data @example.json http://127.0.0.1:8091/score
+    python monitor.py data/diabetic_data.csv
+
+Use fictional inputs only. The API runs on loopback. The monitor flags feature means that shift by at least 0.25 training standard deviations, a demonstration threshold. The original file is a smoke test only. Actual performance monitoring requires new labels.
+
+Optional Streamlit interface: install streamlit and run `streamlit run app.py`. The public dashboard uses browser-side calculations on fictional counts. The Python API and Streamlit app run separately.

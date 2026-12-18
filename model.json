@@ -1,0 +1,45 @@
+{
+  "weights": {
+    "time_in_hospital": 0.001865961820759538,
+    "num_lab_procedures": -8.790383780744438e-05,
+    "num_procedures": -0.026227151528688143,
+    "num_medications": 0.011949273434102237,
+    "number_outpatient": -0.025235885682854016,
+    "number_emergency": 0.0022136871397153333,
+    "number_inpatient": 0.152858046775909,
+    "number_diagnoses": 0.04365431832023542,
+    "prior_visits": 0.03952672248296046,
+    "prior_inpatient_share": 0.2282908388756365,
+    "medications_per_day": -0.02164676953045519,
+    "repeat_admission": 0.17544926659540314
+  },
+  "intercept": -2.7374119183702326,
+  "means": {
+    "time_in_hospital": 4.397485694680994,
+    "num_lab_procedures": 43.08143310502003,
+    "num_procedures": 1.3370541457855978,
+    "num_medications": 16.01230196169728,
+    "number_outpatient": 0.3693529217159031,
+    "number_emergency": 0.19893889453886024,
+    "number_inpatient": 0.6418952862901743,
+    "number_diagnoses": 7.427848504527465,
+    "prior_visits": 1.2101871025449378,
+    "prior_inpatient_share": 0.2742107906894263,
+    "medications_per_day": 5.074426101660121,
+    "repeat_admission": 0.14476860304118216
+  },
+  "sd": {
+    "time_in_hospital": 2.9893731879544756,
+    "num_lab_procedures": 19.67781179308249,
+    "num_procedures": 1.7062722316966716,
+    "num_medications": 8.123796815841315,
+    "number_outpatient": 1.268437157576065,
+    "number_emergency": 0.9637605197424013,
+    "number_inpatient": 1.2819844730161554,
+    "number_diagnoses": 1.9302090123442528,
+    "prior_visits": 2.3195880629085432,
+    "prior_inpatient_share": 0.4158188264943576,
+    "medications_per_day": 3.825162055670829,
+    "repeat_admission": 0.3518695378674077
+  }
+}

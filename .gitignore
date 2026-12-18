@@ -5,3 +5,7 @@ data/
 __pycache__/
 .env*
 .DS_Store
+
+mlruns/
+mlartifacts/
+*.db

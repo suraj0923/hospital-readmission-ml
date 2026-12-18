@@ -1,32 +1,874 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Readmission model comparison</title>
+<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Who gets flagged for review?</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f4f5ef;color:#122f39;font:16px/1.55 system-ui}
-header,main{max-width:940px;margin:auto;padding:32px 5%}header{display:flex;justify-content:space-between;font:600 13px monospace;letter-spacing:.07em}a{color:#006956}h1{font:normal clamp(38px,6vw,64px)/1.05 Georgia;margin:0 0 18px;letter-spacing:-.04em}p{max-width:660px}
-section{background:white;padding:clamp(14px,4vw,40px);border:1px solid #d9ded9;border-radius:14px;margin:32px 0}select,button{font:inherit;background:white;color:inherit;border:1px solid #aabcb7;border-radius:7px;padding:8px;margin:4px}button{cursor:pointer}
-.row{margin:18px 0}.line{display:flex;justify-content:space-between;gap:12px}b{font-variant-numeric:tabular-nums}.track{background:#eef1ee;border-radius:5px}.bar{height:13px;background:#12836d;border-radius:5px;margin-top:5px}.row:first-child .bar{background:#ca572e}small{color:#435c62}
-</style>
-<header>MOHAMMED SURAJ SHAIK <a href="https://github.com/suraj0923/hospital-readmission-ml">Source ↗</a></header>
-<main><h1>Readmission model comparison</h1><p>Three models, 20,153 held-out encounters. Logistic regression has the highest average precision. Explore the factors behind its scores.</p><section><label>View <select id="metric"></select></label>
-<button id="order">Sort by value</button><div id="plot" aria-live="polite"></div><small id="note"></small></section>
-<small>Aggregate snapshot · UCI Diabetes 1999–2008 · Bars start at zero and scale to the largest displayed value.</small></main>
+*{box-sizing:border-box}body{margin:auto;max-width:1040px;background:#f5f6f7;color:#162538;font:16px/1.55 system-ui;padding:3% 5%}nav,footer{display:flex;gap:20px;flex-wrap:wrap;align-items:center;font-size:14px}nav{border-bottom:1px solid #ccd5dd;padding-bottom:18px}nav b{margin-right:auto;letter-spacing:.08em;font-size:12px}a{color:#006b63}h1{font:normal clamp(36px,6vw,62px)/1.06 Georgia;letter-spacing:-.04em;margin:40px 0 12px}p{max-width:720px}section,article{background:white;border:1px solid #dbe1e7;border-radius:14px;padding:clamp(12px,3vw,28px);margin:24px 0;overflow:auto}article{margin:0;border-top:4px solid #006b63}strong{display:block;font-size:clamp(22px,4vw,36px);color:#006b63}small,footer{color:#526277}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:26px 0}input,select,button{max-width:100%;font:inherit;padding:9px;border-radius:7px;border:1px solid #a2acb6;color:inherit;background:white;margin:5px}button{background:#006b63;color:white;cursor:pointer}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:10px;text-align:right;border-bottom:1px solid #dee5ed}td:first-child,th:first-child{text-align:left}pre{white-space:pre-wrap;font-size:14px}svg{max-width:580px;width:100%;display:block;margin:auto}h2{font-size:20px}progress{accent-color:#006b63;width:100%}footer{padding:18px 0}
+</style><nav><b>MOHAMMED SURAJ SHAIK</b><a href="snapshot.html">More charts</a><a href="https://github.com/suraj0923/hospital-readmission-ml">Code ↗</a></nav>
+<h1>Who gets flagged for review?</h1><p>A review budget of roughly 10% identified one in five early returns. Explore the limitations of the tuned logistic model across 20,153 held-out encounters.</p><div id="summary"></div><section><label>Diagnostic <select id="chart"><option>Calibration</option><option>Precision and recall</option><option>Age groups</option></select></label><div id="graph"></div><p id="note"></p></section><section><h2>Fictional encounter simulator</h2><p>Adjust two counts while the remaining six inputs stay fixed at the example values. Educational only. Do not use for patient care.</p><label>Prior inpatient stays <input id="prior" type="range" min="0" max="8" value="2"></label><label>Days <input id="days" type="range" min="1" max="14" value="4"></label><div id="prediction"></div></section><footer>UCI Diabetes 1999–2008 · <a href="https://github.com/suraj0923">All projects</a></footer>
 <script>
-const data={"ROC AUC": ["Higher is better.", {"Training prevalence": 0.5, "Logistic regression": 0.63036, "Gradient boosting": 0.63114}], "Average precision": ["Higher is better.", {"Training prevalence": 0.10673, "Logistic regression": 0.18193, "Gradient boosting": 0.17915}], "Brier score": ["Lower is better.", {"Training prevalence": 0.09538, "Logistic regression": 0.09287, "Gradient boosting": 0.09293}], "Mean absolute SHAP": ["Logistic model contributions in log-odds. Magnitude does not show direction or causality.", {"time_in_hospital": 0.00412, "num_lab_procedures": 0.00141, "num_procedures": 0.03579, "num_medications": 0.07374, "number_outpatient": 0.01559, "number_emergency": 0.00075, "number_inpatient": 0.12706, "number_diagnoses": 0.0733, "prior_visits": 0.05486, "prior_inpatient_share": 0.08308, "medications_per_day": 0.05843, "repeat_admission": 0.0426}]};
-const select=document.querySelector('#metric'), plot=document.querySelector('#plot'), button=document.querySelector('#order');
-let sorted=false;
-for(const key of Object.keys(data)) select.add(new Option(key,key));
+const el=id=>document.getElementById(id), pct=x=>(100*x).toFixed(1)+'%', cards=items=>'<div class="grid">'+Object.entries(items).map(([k,v])=>'<article><small>'+k+'</small><strong>'+v+'</strong></article>').join('')+'</div>';
+const table=(headers,rows)=>'<table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+const d={
+  "cv": {
+    "0.001": {
+      "mean": 0.19526859525495247,
+      "folds": [
+        0.1926337297543212,
+        0.20056540595894012,
+        0.20085535451479697,
+        0.1851129658007568,
+        0.19717552024594723
+      ]
+    },
+    "0.01": {
+      "mean": 0.19534155753323607,
+      "folds": [
+        0.19256380330290898,
+        0.20070171439291362,
+        0.20090848819803236,
+        0.18500295964239918,
+        0.19753082212992606
+      ]
+    },
+    "0.1": {
+      "mean": 0.19535438975617195,
+      "folds": [
+        0.19257178821179033,
+        0.20067278637215819,
+        0.20093763997838698,
+        0.18501946512794346,
+        0.1975702690905809
+      ]
+    },
+    "1.0": {
+      "mean": 0.19535086751464442,
+      "folds": [
+        0.19256387634605016,
+        0.20066901001280488,
+        0.20093704040540736,
+        0.1850134845303309,
+        0.19757092627862882
+      ]
+    }
+  },
+  "best_C": 0.1,
+  "threshold": 0.1790470459141468,
+  "test": {
+    "alerts": 1921,
+    "hits": 431,
+    "positives": 2151,
+    "precision": 0.2243623112961999,
+    "recall": 0.200371920037192
+  },
+  "auc": 0.6303626525096571,
+  "auc95": [
+    0.6161683440729024,
+    0.6444887030862211
+  ],
+  "average_precision": 0.1819170228521995,
+  "calibration": [
+    [
+      0.06675488485766692,
+      0.05109126984126984
+    ],
+    [
+      0.07590018794252741,
+      0.07341269841269842
+    ],
+    [
+      0.08168145328142284,
+      0.0625
+    ],
+    [
+      0.08705969413756783,
+      0.08684863523573201
+    ],
+    [
+      0.0918342411834465,
+      0.0913151364764268
+    ],
+    [
+      0.09710803974979026,
+      0.10471464019851116
+    ],
+    [
+      0.10575942965169147,
+      0.10521091811414392
+    ],
+    [
+      0.12352663593919903,
+      0.12655086848635236
+    ],
+    [
+      0.15036903615931946,
+      0.14491315136476426
+    ],
+    [
+      0.23424495412820576,
+      0.22084367245657568
+    ]
+  ],
+  "pr": [
+    [
+      1.0,
+      0.10673348881059892
+    ],
+    [
+      0.99860529986053,
+      0.10729806683650532
+    ],
+    [
+      0.99488609948861,
+      0.10761880814684435
+    ],
+    [
+      0.9911668991166899,
+      0.10795483315610917
+    ],
+    [
+      0.9874476987447699,
+      0.10830104017948194
+    ],
+    [
+      0.9846582984658299,
+      0.10874922982131854
+    ],
+    [
+      0.9818688981868898,
+      0.10920936966751124
+    ],
+    [
+      0.9804741980474198,
+      0.10983230913446516
+    ],
+    [
+      0.9762900976290098,
+      0.11014371131857757
+    ],
+    [
+      0.9716410971641097,
+      0.11041259443182419
+    ],
+    [
+      0.9683867968386797,
+      0.11086863955716415
+    ],
+    [
+      0.9660622966062297,
+      0.11139701940602552
+    ],
+    [
+      0.9600185960018596,
+      0.11151312236742629
+    ],
+    [
+      0.9586238958623896,
+      0.11217495375911217
+    ],
+    [
+      0.9553695955369595,
+      0.11265829724247574
+    ],
+    [
+      0.9507205950720595,
+      0.11297718358101762
+    ],
+    [
+      0.9488609948860995,
+      0.11358450665034225
+    ],
+    [
+      0.9423523942352394,
+      0.11366567599394381
+    ],
+    [
+      0.9390980939098094,
+      0.11414364016499971
+    ],
+    [
+      0.9349139934913994,
+      0.11450207823264819
+    ],
+    [
+      0.9298000929800093,
+      0.11477761836441894
+    ],
+    [
+      0.9228265922826592,
+      0.11480624638519375
+    ],
+    [
+      0.9191073919107392,
+      0.11525680638955285
+    ],
+    [
+      0.9172477917247792,
+      0.1159292555379282
+    ],
+    [
+      0.9121338912133892,
+      0.11621845752872882
+    ],
+    [
+      0.9070199907019991,
+      0.11649152137568665
+    ],
+    [
+      0.899581589958159,
+      0.11647504965990489
+    ],
+    [
+      0.896327289632729,
+      0.11701159191600413
+    ],
+    [
+      0.8916782891678289,
+      0.11737347775533934
+    ],
+    [
+      0.8865643886564388,
+      0.11773058402271885
+    ],
+    [
+      0.8823802882380288,
+      0.11816710247789815
+    ],
+    [
+      0.8791259879125988,
+      0.11872920198405224
+    ],
+    [
+      0.8740120874012087,
+      0.1190551580013932
+    ],
+    [
+      0.8730822873082287,
+      0.11994634987545506
+    ],
+    [
+      0.8688981868898187,
+      0.12041749887249532
+    ],
+    [
+      0.8656438865643886,
+      0.12099551627786082
+    ],
+    [
+      0.8609948860994886,
+      0.12143466002229363
+    ],
+    [
+      0.8568107856810786,
+      0.12196413208920653
+    ],
+    [
+      0.8540213854021386,
+      0.12270389419544453
+    ],
+    [
+      0.8507670850767085,
+      0.12338187702265373
+    ],
+    [
+      0.8465829846582985,
+      0.12388597863800259
+    ],
+    [
+      0.8410041841004184,
+      0.12421891093868022
+    ],
+    [
+      0.8354253835425384,
+      0.12452359503845888
+    ],
+    [
+      0.8326359832635983,
+      0.12526227444397817
+    ],
+    [
+      0.8261273826127382,
+      0.12545005294740558
+    ],
+    [
+      0.8228730822873083,
+      0.12618521422969986
+    ],
+    [
+      0.8182240818224081,
+      0.12670074148729393
+    ],
+    [
+      0.8135750813575081,
+      0.1272819841443014
+    ],
+    [
+      0.8098558809855881,
+      0.12792832488800765
+    ],
+    [
+      0.806136680613668,
+      0.12860639323592674
+    ],
+    [
+      0.800092980009298,
+      0.12893317350913994
+    ],
+    [
+      0.7921896792189679,
+      0.12896389919019147
+    ],
+    [
+      0.7847512784751278,
+      0.1290717235051231
+    ],
+    [
+      0.7805671780567178,
+      0.12971260815822003
+    ],
+    [
+      0.7740585774058577,
+      0.12997658079625293
+    ],
+    [
+      0.7675499767549977,
+      0.13035925779707858
+    ],
+    [
+      0.7629009762900977,
+      0.13111217641418985
+    ],
+    [
+      0.7582519758251975,
+      0.131872574385511
+    ],
+    [
+      0.7508135750813575,
+      0.13216039279869068
+    ],
+    [
+      0.7429102742910274,
+      0.13226287038569773
+    ],
+    [
+      0.7368665736866574,
+      0.13269150272080368
+    ],
+    [
+      0.7275685727568573,
+      0.1325260394614277
+    ],
+    [
+      0.7238493723849372,
+      0.1334075914660269
+    ],
+    [
+      0.7196652719665272,
+      0.13417699575279535
+    ],
+    [
+      0.7145513714551371,
+      0.13480091212068057
+    ],
+    [
+      0.7080427708042771,
+      0.13519751442521083
+    ],
+    [
+      0.704323570432357,
+      0.13615529792396872
+    ],
+    [
+      0.697350069735007,
+      0.1365001365001365
+    ],
+    [
+      0.691771269177127,
+      0.13724405091311567
+    ],
+    [
+      0.6852626685262668,
+      0.1376798057164207
+    ],
+    [
+      0.6810785681078568,
+      0.13867853085952292
+    ],
+    [
+      0.6736401673640168,
+      0.13895281933256617
+    ],
+    [
+      0.6657368665736867,
+      0.1391507142163055
+    ],
+    [
+      0.6606229660622966,
+      0.1399586329163794
+    ],
+    [
+      0.6550441655044166,
+      0.14070301577791092
+    ],
+    [
+      0.6503951650395166,
+      0.1415705322809148
+    ],
+    [
+      0.6434216643421664,
+      0.14203612479474548
+    ],
+    [
+      0.6383077638307764,
+      0.14297615328543165
+    ],
+    [
+      0.6327289632728963,
+      0.14373217868835148
+    ],
+    [
+      0.6252905625290562,
+      0.14412773253321903
+    ],
+    [
+      0.6192468619246861,
+      0.14490861618798956
+    ],
+    [
+      0.6108786610878661,
+      0.1451131971286582
+    ],
+    [
+      0.604834960483496,
+      0.14585201793721972
+    ],
+    [
+      0.596931659693166,
+      0.14632478632478632
+    ],
+    [
+      0.592282659228266,
+      0.14750492069005441
+    ],
+    [
+      0.5853091585309158,
+      0.1480828040461068
+    ],
+    [
+      0.5764760576476058,
+      0.14821898159215874
+    ],
+    [
+      0.5676429567642957,
+      0.1483957219251337
+    ],
+    [
+      0.5602045560204556,
+      0.1489309108886417
+    ],
+    [
+      0.5555555555555556,
+      0.15018222948347368
+    ],
+    [
+      0.5485820548582054,
+      0.15087584707837873
+    ],
+    [
+      0.5443979544397954,
+      0.15227568270481145
+    ],
+    [
+      0.5364946536494654,
+      0.15278697206408048
+    ],
+    [
+      0.5332403533240353,
+      0.15456137986794233
+    ],
+    [
+      0.5276615527661552,
+      0.1557782047762833
+    ],
+    [
+      0.5183635518363552,
+      0.15587865231371453
+    ],
+    [
+      0.5113900511390052,
+      0.15676214906655267
+    ],
+    [
+      0.5053463505346351,
+      0.1578794480755265
+    ],
+    [
+      0.49558344955834494,
+      0.15787914691943128
+    ],
+    [
+      0.48907484890748487,
+      0.15888838544026582
+    ],
+    [
+      0.4811715481171548,
+      0.1595252774352651
+    ],
+    [
+      0.4779172477917248,
+      0.16176239181746657
+    ],
+    [
+      0.4709437470943747,
+      0.16275706940874035
+    ],
+    [
+      0.46350534635053464,
+      0.16365725541694026
+    ],
+    [
+      0.45746164574616455,
+      0.1651006711409396
+    ],
+    [
+      0.4528126452812645,
+      0.16718159972536903
+    ],
+    [
+      0.4435146443514644,
+      0.1675153643546971
+    ],
+    [
+      0.43375174337517436,
+      0.16777557993166697
+    ],
+    [
+      0.42770804277080426,
+      0.16946030576533433
+    ],
+    [
+      0.4221292422129242,
+      0.17141778365112328
+    ],
+    [
+      0.41469084146908414,
+      0.17266744096012387
+    ],
+    [
+      0.40585774058577406,
+      0.1734207389749702
+    ],
+    [
+      0.399349139934914,
+      0.175234598123215
+    ],
+    [
+      0.3900511390051139,
+      0.1759278674774586
+    ],
+    [
+      0.3798233379823338,
+      0.17619150312702178
+    ],
+    [
+      0.3719200371920037,
+      0.17761989342806395
+    ],
+    [
+      0.36448163644816367,
+      0.17944609750514992
+    ],
+    [
+      0.35332403533240353,
+      0.17937219730941703
+    ],
+    [
+      0.3472803347280335,
+      0.18192888455918169
+    ],
+    [
+      0.33844723384472336,
+      0.1831907398087569
+    ],
+    [
+      0.3291492329149233,
+      0.184375
+    ],
+    [
+      0.3231055323105532,
+      0.18753372908796545
+    ],
+    [
+      0.31566713156671317,
+      0.1900895856662934
+    ],
+    [
+      0.3068340306834031,
+      0.19191625472521082
+    ],
+    [
+      0.2952115295211529,
+      0.19207501512401695
+    ],
+    [
+      0.28777312877731287,
+      0.19514501891551073
+    ],
+    [
+      0.2766155276615528,
+      0.19565932259125288
+    ],
+    [
+      0.2696420269642027,
+      0.19944979367262725
+    ],
+    [
+      0.2594142259414226,
+      0.20115356885364094
+    ],
+    [
+      0.25290562529056254,
+      0.20590461771385316
+    ],
+    [
+      0.24360762436076244,
+      0.20868180007964954
+    ],
+    [
+      0.23663412366341235,
+      0.21404541631623214
+    ],
+    [
+      0.22687122268712226,
+      0.21727515583259127
+    ],
+    [
+      0.21524872152487215,
+      0.21901608325449384
+    ],
+    [
+      0.20455602045560203,
+      0.22199798183652875
+    ],
+    [
+      0.19386331938633194,
+      0.22552731206057328
+    ],
+    [
+      0.18363551836355183,
+      0.2301864801864802
+    ],
+    [
+      0.17387261738726173,
+      0.2361111111111111
+    ],
+    [
+      0.16503951650395166,
+      0.24432209222298693
+    ],
+    [
+      0.15295211529521152,
+      0.24905374716124148
+    ],
+    [
+      0.14225941422594143,
+      0.25757575757575757
+    ],
+    [
+      0.13156671315667132,
+      0.26799242424242425
+    ],
+    [
+      0.12133891213389121,
+      0.2824675324675325
+    ],
+    [
+      0.10646211064621107,
+      0.28914141414141414
+    ],
+    [
+      0.09065550906555091,
+      0.29545454545454547
+    ],
+    [
+      0.07438400743840075,
+      0.30303030303030304
+    ],
+    [
+      0.061366806136680614,
+      0.33249370277078083
+    ],
+    [
+      0.03951650395165039,
+      0.32075471698113206
+    ],
+    [
+      0.02185030218503022,
+      0.3533834586466165
+    ],
+    [
+      0.0,
+      0.0
+    ]
+  ],
+  "age": {
+    "[30-40)": {
+      "n": 804,
+      "alerts": 108,
+      "hits": 30,
+      "positives": 99,
+      "precision": 0.2777777777777778,
+      "recall": 0.30303030303030304
+    },
+    "[40-50)": {
+      "n": 1893,
+      "alerts": 210,
+      "hits": 58,
+      "positives": 193,
+      "precision": 0.2761904761904762,
+      "recall": 0.3005181347150259
+    },
+    "[50-60)": {
+      "n": 3518,
+      "alerts": 310,
+      "hits": 81,
+      "positives": 356,
+      "precision": 0.26129032258064516,
+      "recall": 0.22752808988764045
+    },
+    "[60-70)": {
+      "n": 4511,
+      "alerts": 443,
+      "hits": 90,
+      "positives": 465,
+      "precision": 0.20316027088036118,
+      "recall": 0.1935483870967742
+    },
+    "[70-80)": {
+      "n": 5125,
+      "alerts": 461,
+      "hits": 102,
+      "positives": 560,
+      "precision": 0.22125813449023862,
+      "recall": 0.18214285714285713
+    },
+    "[80-90)": {
+      "n": 3314,
+      "alerts": 340,
+      "hits": 67,
+      "positives": 403,
+      "precision": 0.19705882352941176,
+      "recall": 0.1662531017369727
+    },
+    "[90-100)": {
+      "n": 528,
+      "alerts": 29,
+      "hits": 1,
+      "positives": 45,
+      "precision": 0.034482758620689655,
+      "recall": 0.022222222222222223
+    }
+  },
+  "shap_stability": {
+    "time_in_hospital": {
+      "mean": 0.006370000000000001,
+      "std": 0.0052231647494598524
+    },
+    "num_lab_procedures": {
+      "mean": 0.005612,
+      "std": 0.00480017916332297
+    },
+    "num_procedures": {
+      "mean": 0.03576,
+      "std": 0.005641404966850013
+    },
+    "num_medications": {
+      "mean": 0.07278399999999999,
+      "std": 0.006301541874811274
+    },
+    "number_outpatient": {
+      "mean": 0.015508,
+      "std": 0.0022996891094232714
+    },
+    "number_emergency": {
+      "mean": 0.002382,
+      "std": 0.003917623003812388
+    },
+    "number_inpatient": {
+      "mean": 0.12955,
+      "std": 0.007786154378125312
+    },
+    "number_diagnoses": {
+      "mean": 0.072692,
+      "std": 0.0024909676834515564
+    },
+    "prior_visits": {
+      "mean": 0.05555399999999999,
+      "std": 0.003035091431901186
+    },
+    "prior_inpatient_share": {
+      "mean": 0.084172,
+      "std": 0.0076943271310752044
+    },
+    "medications_per_day": {
+      "mean": 0.058452000000000004,
+      "std": 0.006314092967323174
+    },
+    "repeat_admission": {
+      "mean": 0.043604,
+      "std": 0.0038528469992980515
+    }
+  }
+},model={
+  "weights": {
+    "time_in_hospital": 0.001865961820759538,
+    "num_lab_procedures": -8.790383780744438e-05,
+    "num_procedures": -0.026227151528688143,
+    "num_medications": 0.011949273434102237,
+    "number_outpatient": -0.025235885682854016,
+    "number_emergency": 0.0022136871397153333,
+    "number_inpatient": 0.152858046775909,
+    "number_diagnoses": 0.04365431832023542,
+    "prior_visits": 0.03952672248296046,
+    "prior_inpatient_share": 0.2282908388756365,
+    "medications_per_day": -0.02164676953045519,
+    "repeat_admission": 0.17544926659540314
+  },
+  "intercept": -2.7374119183702326,
+  "means": {
+    "time_in_hospital": 4.397485694680994,
+    "num_lab_procedures": 43.08143310502003,
+    "num_procedures": 1.3370541457855978,
+    "num_medications": 16.01230196169728,
+    "number_outpatient": 0.3693529217159031,
+    "number_emergency": 0.19893889453886024,
+    "number_inpatient": 0.6418952862901743,
+    "number_diagnoses": 7.427848504527465,
+    "prior_visits": 1.2101871025449378,
+    "prior_inpatient_share": 0.2742107906894263,
+    "medications_per_day": 5.074426101660121,
+    "repeat_admission": 0.14476860304118216
+  },
+  "sd": {
+    "time_in_hospital": 2.9893731879544756,
+    "num_lab_procedures": 19.67781179308249,
+    "num_procedures": 1.7062722316966716,
+    "num_medications": 8.123796815841315,
+    "number_outpatient": 1.268437157576065,
+    "number_emergency": 0.9637605197424013,
+    "number_inpatient": 1.2819844730161554,
+    "number_diagnoses": 1.9302090123442528,
+    "prior_visits": 2.3195880629085432,
+    "prior_inpatient_share": 0.4158188264943576,
+    "medications_per_day": 3.825162055670829,
+    "repeat_admission": 0.3518695378674077
+  }
+},row={"time_in_hospital":4,"num_lab_procedures":38,"num_procedures":1,"num_medications":12,"number_outpatient":1,"number_emergency":0,"number_inpatient":2,"number_diagnoses":7}
+;
+el('summary').innerHTML=cards({'ROC AUC':d.auc.toFixed(3),'Flagged':d.test.alerts,'Precision':pct(d.test.precision),'Recall':pct(d.test.recall)});
 function draw(){
- const [note,values]=data[select.value], pairs=Object.entries(values);
- if(sorted) pairs.sort((a,b)=>b[1]-a[1]);
- const max=Math.max(...Object.values(values))||1;
- plot.replaceChildren();
- for(const [name,value] of pairs){
- const row=document.createElement('div');row.className='row';
- row.innerHTML='<div class="line"><span></span><b></b></div><div class="track"><div class="bar"></div></div>';
- row.querySelector('span').textContent=name.replaceAll('_',' ');
- row.querySelector('b').textContent=value.toLocaleString('en-US',{maximumFractionDigits:5});
- row.querySelector('.bar').style.width=100*value/max+'%';plot.append(row)}
- document.querySelector('#note').textContent=note;
-}
-select.onchange=draw;button.onclick=()=>{sorted=!sorted;button.textContent=sorted?'Original order':'Sort by value';draw()};draw();
+ const i=el('chart').selectedIndex,cal=i===0,limit=cal?.35:1;
+ if(i===2){el('graph').innerHTML=table(['Age','Encounters','Flagged','Precision','Recall'],Object.entries(d.age).map(([a,v])=>[a,v.n,v.alerts,pct(v.precision),pct(v.recall)]));el('note').textContent='Only groups with at least 300 encounters. Estimates can be unstable when few events occur.';return}
+ let points=(cal?d.calibration:d.pr).map(([x,y])=>[55+420*x/limit,265-240*y/limit]);
+ el('graph').innerHTML='<svg viewBox="0 0 500 320" role="img" aria-label="'+el('chart').value+'"><path d="M55 25V265H475" stroke="#45586b" fill="none"/><text x="2" y="30">'+pct(limit)+'</text><text x="38" y="282">0</text><text x="440" y="282">'+pct(limit)+'</text><text x="190" y="308">'+(cal?'Predicted rate':'Recall')+'</text><text x="60" y="17">'+(cal?'Observed rate':'Precision')+'</text>'+(cal?'<path d="M55 265L475 25" stroke="#999" stroke-dasharray="5 5"/>':'')+'<polyline points="'+points.map(p=>p.join(',')).join(' ')+'" stroke="#006b63" fill="none" stroke-width="3"/>'+(cal?points.map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="4" fill="#006b63"/>').join(''):'')+'</svg>';
+ el('note').textContent=cal?'Each dot represents one tenth of encounters ranked by score. The dashed line indicates perfect calibration.':'Average precision was 18.2%. The early return prevalence was 10.7%. The curve samples 150 operating points.'}
+function simulate(){row.number_inpatient=+el('prior').value;row.time_in_hospital=+el('days').value;row.prior_visits=row.number_inpatient+row.number_outpatient+row.number_emergency;row.prior_inpatient_share=row.number_inpatient/Math.max(1,row.prior_visits);row.medications_per_day=row.num_medications/row.time_in_hospital;row.repeat_admission=+(row.number_inpatient>=2);const z=Object.entries(model.weights).reduce((a,[k,v])=>a+row[k]*v,model.intercept);el('prediction').innerHTML=cards({'Prior stays':row.number_inpatient,'Days':row.time_in_hospital,'Demo score':pct(1/(1+Math.exp(-z)))})}
+el('chart').onchange=draw;el('days').oninput=el('prior').oninput=simulate;draw();simulate();
 </script></html>
