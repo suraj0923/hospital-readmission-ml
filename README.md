@@ -1,15 +1,38 @@
-# Hospital readmission prediction
+# Predicting early readmission after a diabetes encounter
 
-Can we predict an early return to hospital using information available at discharge?
+How much can eight utilization and stay measures tell us about an early return?
+Across 101,766 encounters from 71,518 patients, 11,357 had a recorded return in fewer than 30 days. A simple logistic model nearly matched boosted trees.
 
-## Milestone 1 · Measure the outcome
+## Held-out performance
 
-Run `python3 analyze.py` with Python 3.10 or newer. Run `python3 -m unittest -v` to check the calculation. No external packages required.
+Test encounters: 20,153. Early returns: 10.67%.
 
-The demo uses five fictional encounters. One has the label `<30`, giving 1 / 5 = 20%. Each row represents an encounter. One patient may have multiple encounters.
+| Model | ROC AUC | Average precision | Brier score |
+|---|---:|---:|---:|
+| Training prevalence | 0.5000 | 0.1067 | 0.0954 |
+| Logistic regression | 0.6292 | 0.1801 | 0.0931 |
+| Gradient boosting | 0.6300 | 0.1798 | 0.0929 |
 
-For the full analysis, extract diabetic_data.csv from [UCI Diabetes 130-US Hospitals](https://doi.org/10.24432/C5230J) into data/ and run the same command. Keep raw data local. The script counts rows labeled `<30` and divides by all rows, including `NO` and `>30`. This descriptive fraction uses the supplied labels without clinical exclusions or risk adjustment.
+Higher ROC AUC and average precision are better. Lower Brier scores mean smaller squared probability errors. Logistic regression had slightly higher average precision, so I would keep it as the simpler starting point. These small differences come from one split and may reflect sampling noise.
 
-## Next steps
+## Reproduce the analysis
 
-Check duplicate encounters and missing values, define eligible discharges, then split by patient to avoid overlap between training and testing. Compare logistic regression with a simple baseline using precision, recall and calibration. No model has been trained yet.
+Use Python 3.14 in a fresh virtual environment.
+
+```sh
+python3 -m pip install -r requirements.txt
+python3 download_data.py
+python3 explore.py
+python3 -m unittest
+python3 train.py
+```
+
+The download stays in data/. The separate analyze.py script includes a fictional fallback for practicing without a download.
+
+## Design and limitations
+
+GroupShuffleSplit reserves 20% of patients and keeps every encounter for a patient on one side. Scaling is fitted on training data only. The models use stay length, lab, procedure, medication and diagnosis counts plus prior inpatient, outpatient and emergency visits. Neither identifiers nor the outcome enter the features.
+
+The target is the supplied <30 label versus NO or >30. All rows are retained, including potentially ineligible discharges. This historical benchmark lacks a prospective validation cohort and does not establish clinical suitability. No patient-level predictions are published.
+
+Source: [UCI Diabetes 130-US Hospitals, 1999–2008](https://doi.org/10.24432/C5230J).
