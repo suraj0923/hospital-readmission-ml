@@ -11,6 +11,33 @@ flowchart TD
 How much can eight raw measures and four derived features tell us about an early return?
 Across 101,766 encounters from 71,518 patients, 11,357 had a recorded return in fewer than 30 days. A simple logistic model nearly matched boosted trees.
 
+## Version 2: cohort fix, richer features and nested evaluation
+
+[Model card](MODEL_CARD.md) · [Capacity dashboard](https://suraj0923.github.io/hospital-readmission-ml/advanced.html) · [Raw results](artifacts/report.json)
+
+Encounters ending in death or hospice are removed (99,343 remain). Each model is tuned inside nested, patient-grouped cross-validation.
+
+| Model | ROC AUC | Average precision | Recall reviewing 10% |
+|---|---:|---:|---:|
+| Logistic, 8 counts | 0.632 | 0.197 | 20.8% |
+| Logistic, full features | 0.664 | 0.215 | 23.0% |
+| Random forest | 0.670 | 0.221 | 23.3% |
+| Gradient boosting (selected) | 0.676 | 0.232 | 24.3% |
+
+The gain is real but modest: most early returns are still missed. Compare rows within this table only. The sections below describe the original version 1 benchmark.
+
+```sh
+python3 -m pip install -r requirements.txt
+python3 download_data.py
+python3 -m readmit train     # about 26 minutes on 2 cores
+python3 -m readmit report    # MODEL_CARD.md and docs/advanced.html
+python3 -m readmit score example_advanced.json
+python3 -m readmit serve     # http://127.0.0.1:8092/score
+python3 -m readmit monitor data/diabetic_data.csv
+```
+
+Code is in `readmit/`, tests in `tests/`. Research demo only, not for patient care.
+
 ## Held-out performance
 
 Test encounters: 20,153. Early returns: 10.67%.
